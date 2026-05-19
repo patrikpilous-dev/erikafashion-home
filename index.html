@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<title>Erika Fashion · Home — sklad & predikce</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+:root { --bg:#f5f6fa; --card:#fff; --border:#e2e5ed; --text:#1a1a2e; --text-sec:#4a5568; --text-muted:#9ca3af;
+  --accent:#AE821F; --accent-dim:rgba(174,130,31,0.08); --pos:#2e7d32; --neg:#d32f2f; --shadow:0 1px 3px rgba(0,0,0,0.08); }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+.container { max-width: 1500px; margin: 0 auto; padding: 0 32px; }
+
+.login-overlay { position: fixed; inset: 0; background: var(--bg); z-index: 9999; display: flex; align-items: flex-start; justify-content: center; padding: 48px 24px; overflow-y: auto; }
+.login-card { background: #fff; border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.06); padding: 40px 36px; max-width: 420px; width: 100%; text-align: center; margin: auto 0; }
+.login-brand { display: block; text-decoration: none; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.login-logo { height: 36px; display: block; margin: 0 auto 6px; }
+.login-brand-text { display: block; font-size: 10px; color: var(--text-muted); }
+.login-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.login-subtitle { font-size: 14px; color: var(--text-sec); margin-bottom: 24px; }
+.login-form { display: flex; flex-direction: column; gap: 12px; }
+.login-form input { font-family: inherit; font-size: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 0; outline: none; }
+.login-form input:focus { border-color: var(--accent); }
+.login-form button { font-family: inherit; font-size: 14px; font-weight: 600; padding: 12px 20px; background: var(--accent); color: #fff; border: none; border-radius: 0; cursor: pointer; }
+.login-error { margin-top: 14px; font-size: 13px; color: var(--neg); }
+body.locked { overflow: hidden; }
+body.locked > *:not(#loginOverlay):not(script) { display: none !important; }
+
+.header { background: var(--card); border-bottom: 1px solid var(--border); padding: 28px 0; }
+.header-inner { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.header-logo { height: 36px; }
+.header-text { flex: 1; }
+.header-text h1 { font-size: 22px; font-weight: 700; }
+.header-text p { font-size: 14px; color: var(--text-sec); margin-top: 2px; }
+.header-back { color: var(--accent); text-decoration: none; font-size: 13px; padding: 6px 14px; border: 1px solid var(--accent); }
+.header-back:hover { background: var(--accent); color: #fff; }
+
+main.container { padding-top: 32px; padding-bottom: 32px; }
+h2 { font-size: 20px; font-weight: 700; margin: 32px 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--accent); }
+h3 { font-size: 15px; font-weight: 600; margin: 14px 0 10px; }
+.note { font-size: 12px; color: var(--text-muted); margin-top: 8px; line-height: 1.6; }
+
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0; }
+.kpi { background: var(--card); padding: 18px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+.kpi-value { font-size: 22px; font-weight: 700; }
+.kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 4px; }
+.kpi-warn { border-left: 3px solid var(--neg); }
+.kpi-warn .kpi-value { color: var(--neg); }
+.kpi-ok { border-left: 3px solid var(--pos); }
+
+.card { background: var(--card); border: 1px solid var(--border); padding: 20px; margin: 16px 0; box-shadow: var(--shadow); }
+
+table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; }
+th { background: var(--text); color: #fff; padding: 10px 8px; text-align: left; font-weight: 600; font-size: 11px; }
+td { padding: 8px; border-bottom: 1px solid var(--border); }
+tr:hover td { background: var(--accent-dim); }
+
+.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.sortable-th { cursor: pointer; user-select: none; }
+.sortable-th:hover { background: #2a2a40; }
+.sortable-th::after { content: " ↕"; opacity: 0.4; font-size: 10px; }
+.sortable-th.sorted-asc::after { content: " ↑"; opacity: 1; color: #AE821F; }
+.sortable-th.sorted-desc::after { content: " ↓"; opacity: 1; color: #AE821F; }
+
+.v-urgent { color: #b00020; font-weight: 700; }
+.v-soon { color: #c97c00; font-weight: 700; }
+.v-ok { color: #1b5e20; font-weight: 700; }
+.v-slow { color: #6a1b9a; font-weight: 600; }
+.v-nadbytek { color: #555; }
+.v-dead { color: #b00020; font-weight: 700; }
+.v-nest { color: #999; }
+
+.params { background: var(--accent-dim); padding: 10px 14px; font-size: 12px; color: var(--text-sec); margin: 8px 0; border-left: 3px solid var(--accent); }
+
+footer { text-align: center; padding: 24px; color: var(--text-muted); font-size: 11px; border-top: 1px solid var(--border); background: var(--card); margin-top: 32px; }
+</style>
+</head>
+<body class="locked">
+
+<div id="loginOverlay" class="login-overlay">
+  <div class="login-card">
+    <a href="https://patrikpilous.cz" target="_blank" rel="noopener" class="login-brand">
+      <img src="https://patrikpilous.cz/wp-content/uploads/2021/05/PP212-e1676225077530.png" alt="Patrik Pilous" class="login-logo">
+      <span class="login-brand-text">Patrik Pilous · Marketingový stratég a SEO konzultant</span>
+    </a>
+    <h2 class="login-title">Home — sklad & predikce</h2>
+    <p class="login-subtitle">Pro vstup zadejte přístupové údaje</p>
+    <form id="loginForm" class="login-form">
+      <input type="text" id="loginUser" placeholder="Přihlašovací jméno" autocomplete="username" autofocus>
+      <input type="password" id="loginPassword" placeholder="Heslo" autocomplete="current-password">
+      <button type="submit">Vstoupit</button>
+    </form>
+    <p class="login-error" id="loginError" style="display:none">Nesprávné přihlašovací údaje.</p>
+  </div>
+</div>
+
+<header class="header">
+<div class="container">
+  <div class="header-inner">
+    <img src="https://www.erikafashion.cz/user/logos/logo-erikafashion.svg" alt="Erika Fashion" class="header-logo">
+    <div class="header-text">
+      <h1>Home — sklad &amp; predikce</h1>
+      <p>Povlečení, dárky, parfémy, aviváže — kolik máme, kolik se prodává, kolik objednat</p>
+    </div>
+    <a href="https://patrikpilous-dev.github.io/erikafashion-hub/" class="header-back">← Hub</a>
+  </div>
+</div>
+</header>
+
+<main class="container">
+<div class="kpi-row" id="kpis"></div>
+
+<div class="params" id="params"></div>
+
+<h2>1. Podkategorie Home</h2>
+<div class="card">
+  <p class="note">Souhrn 6 podkategorií Home & Beauty. Avg DOS = průměrné dny zásob (sklad / denní prodej).</p>
+  <table id="subcat-table" class="sortable">
+    <thead><tr>
+      <th data-sort="subcat" class="sortable-th">Podkategorie</th>
+      <th data-sort="n_products" class="numeric sortable-th">Produktů</th>
+      <th data-sort="n_variants" class="numeric sortable-th">Variant</th>
+      <th data-sort="stock_ks" class="numeric sortable-th">Sklad ks</th>
+      <th data-sort="prodano_ks" class="numeric sortable-th">Prodáno 12M</th>
+      <th data-sort="obrat" class="numeric sortable-th sorted-desc">Obrat (Kč)</th>
+      <th data-sort="turnover" class="numeric sortable-th">Turnover ×</th>
+      <th data-sort="avg_dos" class="numeric sortable-th">Avg dnů zásob</th>
+      <th data-sort="stock_value_purchase" class="numeric sortable-th">Hodnota skladu (nákup)</th>
+    </tr></thead>
+    <tbody id="tab-subcat"></tbody>
+  </table>
+</div>
+
+<h2>2. 🚨 Bottlenecks — vyprodá nejdřív (TOP 15)</h2>
+<div class="card">
+  <p class="note">
+    Produkty s nejnižším <strong>days of supply</strong>. Pokud DOS &lt; 14 dní, objednat <em>ihned</em>.
+    DOS &lt; 30 dní, objednat v nejbližších dnech.
+  </p>
+  <table id="bottle-table" class="sortable">
+    <thead><tr>
+      <th data-sort="name" class="sortable-th">Produkt</th>
+      <th data-sort="subcat" class="sortable-th">Podkategorie</th>
+      <th data-sort="stock_amount" class="numeric sortable-th">Sklad</th>
+      <th data-sort="velocity_per_month" class="numeric sortable-th">Velocity ks/měs</th>
+      <th data-sort="days_of_supply" class="numeric sortable-th sorted-asc">DOS (dní)</th>
+      <th data-sort="reorder_point" class="numeric sortable-th">Reorder point</th>
+      <th data-sort="doporuceno_objednat" class="numeric sortable-th">Objednat ks</th>
+      <th data-sort="price_vat" class="numeric sortable-th">Cena</th>
+      <th data-sort="verdict" class="sortable-th">Verdikt</th>
+    </tr></thead>
+    <tbody id="tab-bottle"></tbody>
+  </table>
+</div>
+
+<h2>3. Predikce objednávek — všechny Home produkty</h2>
+<div class="card">
+  <p class="note">
+    Hlavní tabulka pro nákupčí. <strong>Reorder point</strong> = (lead_time × daily_sales) + safety_stock.
+    Při <em>stock &lt; reorder point</em> objednat tolik ks, aby sklad dosáhl <em>target_stock</em> (60 dní zásob).
+    Sortable: klikněte na hlavičku.
+  </p>
+  <div style="overflow-x:auto;">
+  <table id="main-table" class="sortable">
+    <thead><tr>
+      <th data-sort="name" class="sortable-th">Produkt</th>
+      <th data-sort="subcat" class="sortable-th">Podkategorie</th>
+      <th data-sort="variant_size" class="sortable-th">Varianta</th>
+      <th data-sort="stock_amount" class="numeric sortable-th">Sklad</th>
+      <th data-sort="prodano_ks" class="numeric sortable-th">Prodáno 12M</th>
+      <th data-sort="velocity_per_month" class="numeric sortable-th">ks/měs</th>
+      <th data-sort="days_of_supply" class="numeric sortable-th">DOS</th>
+      <th data-sort="reorder_point" class="numeric sortable-th">Reorder</th>
+      <th data-sort="target_stock" class="numeric sortable-th">Target</th>
+      <th data-sort="doporuceno_objednat" class="numeric sortable-th sorted-desc">Objednat</th>
+      <th data-sort="obrat" class="numeric sortable-th">Obrat 12M</th>
+      <th data-sort="margin_pct" class="numeric sortable-th">Marže %</th>
+      <th data-sort="stock_value_purchase" class="numeric sortable-th">Hodnota skladu</th>
+      <th data-sort="turnover" class="numeric sortable-th">Turn ×</th>
+      <th data-sort="verdict" class="sortable-th">Verdikt</th>
+    </tr></thead>
+    <tbody id="tab-main"></tbody>
+  </table>
+  </div>
+</div>
+
+<h2>4. 💀 Dead stock — kde leží peníze</h2>
+<div class="card">
+  <p class="note">
+    Produkty bez prodeje 12M (💀 DEAD) nebo s &gt;180 dní zásob (🥶 NADBYTEK).
+    Hodnota v nákupních cenách = kolik peněz vázáno.
+  </p>
+  <table id="dead-table" class="sortable">
+    <thead><tr>
+      <th data-sort="name" class="sortable-th">Produkt</th>
+      <th data-sort="subcat" class="sortable-th">Podkategorie</th>
+      <th data-sort="stock_amount" class="numeric sortable-th">Sklad ks</th>
+      <th data-sort="prodano_ks" class="numeric sortable-th">Prodáno 12M</th>
+      <th data-sort="stock_value_purchase" class="numeric sortable-th sorted-desc">Hodnota nákup</th>
+      <th data-sort="stock_value_moc" class="numeric sortable-th">Hodnota MOC</th>
+      <th data-sort="price_vat" class="numeric sortable-th">Cena</th>
+      <th data-sort="verdict" class="sortable-th">Verdikt</th>
+    </tr></thead>
+    <tbody id="tab-dead"></tbody>
+  </table>
+</div>
+
+<h2>5. Měsíční trend prodejů Home (sezónnost)</h2>
+<div class="card">
+  <p class="note">Měsíční prodeje ks + obrat napříč klouzavým rokem. Identifikuje sezónní špičky (Vánoce, jaro).</p>
+  <div id="chart-monthly" style="height: 380px;"></div>
+</div>
+
+</main>
+
+<footer>
+  Erika Fashion · Home dashboard · Data: katalog + 12M prodejů · Predikce: lead_time 14d / safety 7d / target 60d
+</footer>
+
+<script>
+var DATA = {"summary": {"n_products": 37, "n_variants": 40, "total_stock_ks": 83328, "stock_value_purchase": 2098087, "stock_value_moc": 9720762, "active_pct": 75.0, "total_sold_12m": 4541, "total_obrat_12m": 238038, "weighted_margin": 72.5, "n_urgent": 3, "n_dead": 27, "dead_value": 2098087, "lead_time": 14, "safety_stock_days": 7, "target_dos": 60}, "subcats": [{"subcat": "Parfémy a vůně", "n_products": 4, "n_variants": 4, "stock_ks": 48668, "prodano_ks": 1819, "obrat": 89978, "stock_value_purchase": 760261, "turnover": 0.04, "avg_dos": 9766.0}, {"subcat": "Parfémy na praní", "n_products": 6, "n_variants": 9, "stock_ks": 31299, "prodano_ks": 1045, "obrat": 55432, "stock_value_purchase": 831359, "turnover": 0.03, "avg_dos": 10932.0}, {"subcat": "Aviváže na praní", "n_products": 4, "n_variants": 4, "stock_ks": 2037, "prodano_ks": 1380, "obrat": 46735, "stock_value_purchase": 103389, "turnover": 0.68, "avg_dos": 539.0}, {"subcat": "Tyčinkové difuzéry", "n_products": 3, "n_variants": 3, "stock_ks": 1259, "prodano_ks": 210, "obrat": 25931, "stock_value_purchase": 357348, "turnover": 0.17, "avg_dos": 2188.0}, {"subcat": "Povlečení", "n_products": 20, "n_variants": 20, "stock_ks": 65, "prodano_ks": 87, "obrat": 19962, "stock_value_purchase": 45730, "turnover": 1.34, "avg_dos": 273.0}], "main": [{"name": "Aviváž BABY LOVE  · jemná vůně čistoty · 1000 ml · 50 PD", "subcat": "Aviváže na praní", "supplier": "Mandario - Beauty", "variant_size": "1000", "variant_code": "139689/100", "stock_amount": 341, "prodano_ks": 447, "velocity_per_month": 37.25, "days_of_supply": 278, "reorder_point": 26, "target_stock": 73, "doporuceno_objednat": 0, "obrat": 15221, "price_vat": 199, "purchase_price": 52, "margin_pct": 73.9, "stock_value_purchase": 17732, "turnover": 1.31, "verdict": "🥶 NADBYTEK"}, {"name": "Aviváž EXOTIC · energická vůně · 1000 ml  · 50 PD", "subcat": "Aviváže na praní", "supplier": "Mandario - Beauty", "variant_size": "1000", "variant_code": "139545/100", "stock_amount": 731, "prodano_ks": 175, "velocity_per_month": 14.58, "days_of_supply": 1525, "reorder_point": 10, "target_stock": 29, "doporuceno_objednat": 0, "obrat": 5803, "price_vat": 199, "purchase_price": 49, "margin_pct": 75.4, "stock_value_purchase": 35819, "turnover": 0.24, "verdict": "🥶 NADBYTEK"}, {"name": "Aviváž NOIR · elegantní vůně síly · 1000 ml · 50 PD", "subcat": "Aviváže na praní", "supplier": "Mandario - Beauty", "variant_size": "1000", "variant_code": "139548/100", "stock_amount": 623, "prodano_ks": 246, "velocity_per_month": 20.5, "days_of_supply": 924, "reorder_point": 14, "target_stock": 40, "doporuceno_objednat": 0, "obrat": 8324, "price_vat": 199, "purchase_price": 52, "margin_pct": 73.9, "stock_value_purchase": 32396, "turnover": 0.39, "verdict": "🥶 NADBYTEK"}, {"name": "Aviváž PURE · čistá vůně svěžesti · 1000 ml · 50 PD", "subcat": "Aviváže na praní", "supplier": "Mandario - Beauty", "variant_size": "1000", "variant_code": "139551/100", "stock_amount": 342, "prodano_ks": 512, "velocity_per_month": 42.67, "days_of_supply": 244, "reorder_point": 29, "target_stock": 84, "doporuceno_objednat": 0, "obrat": 17387, "price_vat": 199, "purchase_price": 51, "margin_pct": 74.4, "stock_value_purchase": 17442, "turnover": 1.5, "verdict": "🥶 NADBYTEK"}, {"name": "Béžové mušelínové povlečení MUSARI - 140x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "144252/140", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Béžové mušelínové povlečení MUSARI - 220x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "144255/220", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Bílé krepové francouzské povlečení BIANCO -220x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "137184/220", "stock_amount": 4, "prodano_ks": 5, "velocity_per_month": 0.42, "days_of_supply": 292, "reorder_point": 0, "target_stock": 1, "doporuceno_objednat": 0, "obrat": 1553, "price_vat": 1790, "purchase_price": 855, "margin_pct": 52.2, "stock_value_purchase": 3420, "turnover": 1.25, "verdict": "🥶 NADBYTEK"}, {"name": "Bílé krepové povlečení BIANCO - 140x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "137175/140", "stock_amount": 0, "prodano_ks": 18, "velocity_per_month": 1.5, "days_of_supply": 0, "reorder_point": 1, "target_stock": 3, "doporuceno_objednat": 3, "obrat": 3433, "price_vat": 1099, "purchase_price": 475, "margin_pct": 56.8, "stock_value_purchase": 0, "turnover": NaN, "verdict": "🚨 OBJEDNAT IHNED"}, {"name": "Bordó bavlněné francouzské povlečení AMELIA - 220x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "137172/220", "stock_amount": 8, "prodano_ks": 8, "velocity_per_month": 0.67, "days_of_supply": 365, "reorder_point": 0, "target_stock": 1, "doporuceno_objednat": 0, "obrat": 2485, "price_vat": 1790, "purchase_price": 820, "margin_pct": 54.2, "stock_value_purchase": 6560, "turnover": 1.0, "verdict": "🥶 NADBYTEK"}, {"name": "Bordó bavlněné povlečení AMELIA - 140x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "137169/140", "stock_amount": 14, "prodano_ks": 24, "velocity_per_month": 2.0, "days_of_supply": 213, "reorder_point": 1, "target_stock": 4, "doporuceno_objednat": 0, "obrat": 4578, "price_vat": 1099, "purchase_price": 465, "margin_pct": 57.7, "stock_value_purchase": 6510, "turnover": 1.71, "verdict": "🥶 NADBYTEK"}, {"name": "Černé saténové francouzské povlečení EMILLY - 220x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "137061/220", "stock_amount": 8, "prodano_ks": 2, "velocity_per_month": 0.17, "days_of_supply": 1460, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 763, "price_vat": 2199, "purchase_price": 1035, "margin_pct": 52.9, "stock_value_purchase": 8280, "turnover": 0.25, "verdict": "🥶 NADBYTEK"}, {"name": "Černé saténové povlečení EMILLY - 140x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "136995/140", "stock_amount": 9, "prodano_ks": 7, "velocity_per_month": 0.58, "days_of_supply": 469, "reorder_point": 0, "target_stock": 1, "doporuceno_objednat": 0, "obrat": 1578, "price_vat": 1299, "purchase_price": 590, "margin_pct": 54.6, "stock_value_purchase": 5310, "turnover": 0.78, "verdict": "🥶 NADBYTEK"}, {"name": "Difuzér do bytu s tyčinkami FLEUR 250 ml", "subcat": "Tyčinkové difuzéry", "supplier": "Mandario - Beauty", "variant_size": "250 ml", "variant_code": "139500/250", "stock_amount": 415, "prodano_ks": 76, "velocity_per_month": 6.33, "days_of_supply": 1993, "reorder_point": 4, "target_stock": 12, "doporuceno_objednat": 0, "obrat": 9568, "price_vat": 799, "purchase_price": 240, "margin_pct": 70.0, "stock_value_purchase": 99600, "turnover": 0.18, "verdict": "🥶 NADBYTEK"}, {"name": "Difuzér do bytu s tyčinkami MYST 250 ml", "subcat": "Tyčinkové difuzéry", "supplier": "Mandario - Beauty", "variant_size": "250 ml", "variant_code": "139497/250", "stock_amount": 438, "prodano_ks": 50, "velocity_per_month": 4.17, "days_of_supply": 3197, "reorder_point": 3, "target_stock": 8, "doporuceno_objednat": 0, "obrat": 5824, "price_vat": 799, "purchase_price": 366, "margin_pct": 54.2, "stock_value_purchase": 160308, "turnover": 0.11, "verdict": "🥶 NADBYTEK"}, {"name": "Difuzér do bytu s tyčinkami ZEN 250 ml", "subcat": "Tyčinkové difuzéry", "supplier": "Mandario - Beauty", "variant_size": "250 ml", "variant_code": "139494/250", "stock_amount": 406, "prodano_ks": 84, "velocity_per_month": 7.0, "days_of_supply": 1764, "reorder_point": 5, "target_stock": 14, "doporuceno_objednat": 0, "obrat": 10539, "price_vat": 799, "purchase_price": 240, "margin_pct": 70.0, "stock_value_purchase": 97440, "turnover": 0.21, "verdict": "🥶 NADBYTEK"}, {"name": "Eau de Parfum BAPTÊME · jemná vůně čistoty · 50 ml", "subcat": "Parfémy a vůně", "supplier": "Mandario - Beauty", "variant_size": "50 ml", "variant_code": "139485/50", "stock_amount": 344, "prodano_ks": 161, "velocity_per_month": 13.42, "days_of_supply": 780, "reorder_point": 9, "target_stock": 26, "doporuceno_objednat": 0, "obrat": 43278, "price_vat": 1599, "purchase_price": 265, "margin_pct": 83.4, "stock_value_purchase": 91160, "turnover": 0.47, "verdict": "🥶 NADBYTEK"}, {"name": "Eau de Parfum ORÉE · květinová jemnost & hedvábné dřevo · 50 ml", "subcat": "Parfémy a vůně", "supplier": "Mandario - Beauty", "variant_size": "50 ml", "variant_code": "139491/50", "stock_amount": 448, "prodano_ks": 76, "velocity_per_month": 6.33, "days_of_supply": 2152, "reorder_point": 4, "target_stock": 12, "doporuceno_objednat": 0, "obrat": 20258, "price_vat": 1599, "purchase_price": 265, "margin_pct": 83.4, "stock_value_purchase": 118720, "turnover": 0.17, "verdict": "🥶 NADBYTEK"}, {"name": "Krémové mušelínové povlečení MUSARI - 140x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "144261/140", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Krémové mušelínové povlečení MUSARI - 220x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "144258/220", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Mintové mušelínové povlečení MUSARI - 140x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "144234/140", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Mintové mušelínové povlečení MUSARI - 220x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "144243/220", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Parfémy na praní BAPTÊME · jemná vůně čistoty · 400 ml  · 80 PD", "subcat": "Parfémy na praní", "supplier": "Mandario - Beauty", "variant_size": "400 ml", "variant_code": "139503/400", "stock_amount": 194, "prodano_ks": 194, "velocity_per_month": 16.17, "days_of_supply": 365, "reorder_point": 11, "target_stock": 32, "doporuceno_objednat": 0, "obrat": 21362, "price_vat": 649, "purchase_price": 265, "margin_pct": 59.2, "stock_value_purchase": 51410, "turnover": 1.0, "verdict": "🥶 NADBYTEK"}, {"name": "Parfémy na praní LAVANDÉE · levandulový klid · 400 ml  · 80 PD", "subcat": "Parfémy na praní", "supplier": "Mandario - Beauty", "variant_size": "400 ml", "variant_code": "139914/400", "stock_amount": 427, "prodano_ks": 54, "velocity_per_month": 4.5, "days_of_supply": 2886, "reorder_point": 3, "target_stock": 9, "doporuceno_objednat": 0, "obrat": 5946, "price_vat": 729, "purchase_price": 300, "margin_pct": 58.8, "stock_value_purchase": 128100, "turnover": 0.13, "verdict": "🥶 NADBYTEK"}, {"name": "Parfémy na praní ROSÉE · květinová jemnost · 400 ml · 80 PD", "subcat": "Parfémy na praní", "supplier": "Mandario - Beauty", "variant_size": "400 ml", "variant_code": "139920/400", "stock_amount": 405, "prodano_ks": 66, "velocity_per_month": 5.5, "days_of_supply": 2240, "reorder_point": 4, "target_stock": 11, "doporuceno_objednat": 0, "obrat": 7669, "price_vat": 749, "purchase_price": 307, "margin_pct": 59.0, "stock_value_purchase": 124335, "turnover": 0.16, "verdict": "🥶 NADBYTEK"}, {"name": "Parfémy na praní TROPIQÉE · energická vůně · 400 ml  · 80 PD", "subcat": "Parfémy na praní", "supplier": "Mandario - Beauty", "variant_size": "400 ml", "variant_code": "139917/400", "stock_amount": 339, "prodano_ks": 90, "velocity_per_month": 7.5, "days_of_supply": 1375, "reorder_point": 5, "target_stock": 15, "doporuceno_objednat": 0, "obrat": 9349, "price_vat": 649, "purchase_price": 250, "margin_pct": 61.5, "stock_value_purchase": 84750, "turnover": 0.27, "verdict": "🥶 NADBYTEK"}, {"name": "Petrolejové saténové francouzské povlečení EMILLY - 220x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "137154/220", "stock_amount": 6, "prodano_ks": 4, "velocity_per_month": 0.33, "days_of_supply": 548, "reorder_point": 0, "target_stock": 1, "doporuceno_objednat": 0, "obrat": 1527, "price_vat": 2199, "purchase_price": 1035, "margin_pct": 52.9, "stock_value_purchase": 6210, "turnover": 0.67, "verdict": "🥶 NADBYTEK"}, {"name": "Petrolejové saténové povlečení EMILLY - 140x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "137160/140", "stock_amount": 16, "prodano_ks": 4, "velocity_per_month": 0.33, "days_of_supply": 1460, "reorder_point": 0, "target_stock": 1, "doporuceno_objednat": 0, "obrat": 879, "price_vat": 1299, "purchase_price": 590, "margin_pct": 54.6, "stock_value_purchase": 9440, "turnover": 0.25, "verdict": "🥶 NADBYTEK"}, {"name": "Tmavě šedé mušelínové povlečení MUSARI - 140x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "144246/140", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Tmavě šedé mušelínové povlečení MUSARI - 220x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "144249/220", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Vánoční bavlněné francouzské povlečení AMELIA - 220x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "137178/220", "stock_amount": 0, "prodano_ks": 5, "velocity_per_month": 0.42, "days_of_supply": 0, "reorder_point": 0, "target_stock": 1, "doporuceno_objednat": 0, "obrat": 1467, "price_vat": 1690, "purchase_price": 695, "margin_pct": 58.9, "stock_value_purchase": 0, "turnover": NaN, "verdict": "🚨 OBJEDNAT IHNED"}, {"name": "Vánoční bavlněné povlečení AMELIA - 140x200 | 70x90", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "137181/140", "stock_amount": 0, "prodano_ks": 10, "velocity_per_month": 0.83, "days_of_supply": 0, "reorder_point": 1, "target_stock": 2, "doporuceno_objednat": 2, "obrat": 1699, "price_vat": 999, "purchase_price": 405, "margin_pct": 59.5, "stock_value_purchase": 0, "turnover": NaN, "verdict": "🚨 OBJEDNAT IHNED"}, {"name": "Vínové mušelínové povlečení MUSARI - 140x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "140x200 + 70x90", "variant_code": "144267/140", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Vínové mušelínové povlečení MUSARI - 220x200 | 70x90cm", "subcat": "Povlečení", "supplier": "Brotex - povlečení", "variant_size": "220x200 + 70x90", "variant_code": "144264/220", "stock_amount": 0, "prodano_ks": 0, "velocity_per_month": 0.0, "days_of_supply": null, "reorder_point": 0, "target_stock": 0, "doporuceno_objednat": 0, "obrat": 0, "price_vat": 0, "purchase_price": 0, "margin_pct": 0.0, "stock_value_purchase": 0, "turnover": NaN, "verdict": "❓ NENÍ NA SKLADĚ"}, {"name": "Vzorek · Parfémy na praní · 7 ml", "subcat": "Parfémy na praní", "supplier": "Mandario - Beauty", "variant_size": "BAPTÊME", "variant_code": "139980/BAP", "stock_amount": 6888, "prodano_ks": 64, "velocity_per_month": 5.33, "days_of_supply": 39283, "reorder_point": 4, "target_stock": 11, "doporuceno_objednat": 0, "obrat": 389, "price_vat": 35, "purchase_price": 12, "margin_pct": 65.7, "stock_value_purchase": 82656, "turnover": 0.01, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek · Parfémy na praní · 7 ml", "subcat": "Parfémy na praní", "supplier": "Mandario - Beauty", "variant_size": "LAVANDÉE", "variant_code": "139980/LAV", "stock_amount": 6912, "prodano_ks": 21, "velocity_per_month": 1.75, "days_of_supply": 120137, "reorder_point": 1, "target_stock": 3, "doporuceno_objednat": 0, "obrat": 127, "price_vat": 35, "purchase_price": 12, "margin_pct": 65.7, "stock_value_purchase": 82944, "turnover": 0.0, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek · Parfémy na praní · 7 ml", "subcat": "Parfémy na praní", "supplier": "Mandario - Beauty", "variant_size": "ROSÉE", "variant_code": "139980/ROS", "stock_amount": 6903, "prodano_ks": 29, "velocity_per_month": 2.42, "days_of_supply": 86883, "reorder_point": 2, "target_stock": 5, "doporuceno_objednat": 0, "obrat": 176, "price_vat": 35, "purchase_price": 12, "margin_pct": 65.7, "stock_value_purchase": 82836, "turnover": 0.0, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek · Parfémy na praní · 7 ml", "subcat": "Parfémy na praní", "supplier": "Mandario - Beauty", "variant_size": "TROPIQÉE", "variant_code": "139980/TRO", "stock_amount": 6910, "prodano_ks": 28, "velocity_per_month": 2.33, "days_of_supply": 90077, "reorder_point": 2, "target_stock": 5, "doporuceno_objednat": 0, "obrat": 170, "price_vat": 35, "purchase_price": 12, "margin_pct": 65.7, "stock_value_purchase": 82920, "turnover": 0.0, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek Eau de Parfum BAPTÊME · jemná vůně čistoty · 2,5 ml", "subcat": "Parfémy a vůně", "supplier": "Mandario - Beauty", "variant_size": "Vzorek 2,5 ml", "variant_code": "139512/VZO", "stock_amount": 23745, "prodano_ks": 931, "velocity_per_month": 77.58, "days_of_supply": 9309, "reorder_point": 54, "target_stock": 153, "doporuceno_objednat": 0, "obrat": 15454, "price_vat": 99, "purchase_price": 12, "margin_pct": 87.9, "stock_value_purchase": 284940, "turnover": 0.04, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek Eau de Parfum ORÉE · květinová jemnost & hedvábné dřevo · 2,5 ml", "subcat": "Parfémy a vůně", "supplier": "Mandario - Beauty", "variant_size": "Vzorek 2,5 ml", "variant_code": "139515/VZO", "stock_amount": 24131, "prodano_ks": 651, "velocity_per_month": 54.25, "days_of_supply": 13530, "reorder_point": 37, "target_stock": 107, "doporuceno_objednat": 0, "obrat": 10988, "price_vat": 99, "purchase_price": 11, "margin_pct": 88.9, "stock_value_purchase": 265441, "turnover": 0.03, "verdict": "🥶 NADBYTEK"}, {"name": "Zkušební set parfémů na praní · 4 varianty · 7 ml", "subcat": "Parfémy na praní", "supplier": "Mandario - Beauty", "variant_size": "Sada vzorků 4× 7 ml", "variant_code": "139983/SAD", "stock_amount": 2321, "prodano_ks": 499, "velocity_per_month": 41.58, "days_of_supply": 1698, "reorder_point": 29, "target_stock": 82, "doporuceno_objednat": 0, "obrat": 10243, "price_vat": 119, "purchase_price": 48, "margin_pct": 59.7, "stock_value_purchase": 111408, "turnover": 0.21, "verdict": "🥶 NADBYTEK"}], "bottlenecks": [{"name": "Bordó bavlněné povlečení AMELIA - 140x200 | 70x90", "subcat": "Povlečení", "stock_amount": 14, "velocity_per_month": 2.0, "days_of_supply": 213, "reorder_point": 1, "doporuceno_objednat": 0, "price_vat": 1099, "purchase_price": 465, "verdict": "🥶 NADBYTEK"}, {"name": "Aviváž PURE · čistá vůně svěžesti · 1000 ml · 50 PD", "subcat": "Aviváže na praní", "stock_amount": 342, "velocity_per_month": 42.67, "days_of_supply": 244, "reorder_point": 29, "doporuceno_objednat": 0, "price_vat": 199, "purchase_price": 51, "verdict": "🥶 NADBYTEK"}, {"name": "Aviváž BABY LOVE  · jemná vůně čistoty · 1000 ml · 50 PD", "subcat": "Aviváže na praní", "stock_amount": 341, "velocity_per_month": 37.25, "days_of_supply": 278, "reorder_point": 26, "doporuceno_objednat": 0, "price_vat": 199, "purchase_price": 52, "verdict": "🥶 NADBYTEK"}, {"name": "Bílé krepové francouzské povlečení BIANCO -220x200 | 70x90", "subcat": "Povlečení", "stock_amount": 4, "velocity_per_month": 0.42, "days_of_supply": 292, "reorder_point": 0, "doporuceno_objednat": 0, "price_vat": 1790, "purchase_price": 855, "verdict": "🥶 NADBYTEK"}, {"name": "Bordó bavlněné francouzské povlečení AMELIA - 220x200 | 70x90", "subcat": "Povlečení", "stock_amount": 8, "velocity_per_month": 0.67, "days_of_supply": 365, "reorder_point": 0, "doporuceno_objednat": 0, "price_vat": 1790, "purchase_price": 820, "verdict": "🥶 NADBYTEK"}, {"name": "Parfémy na praní BAPTÊME · jemná vůně čistoty · 400 ml  · 80 PD", "subcat": "Parfémy na praní", "stock_amount": 194, "velocity_per_month": 16.17, "days_of_supply": 365, "reorder_point": 11, "doporuceno_objednat": 0, "price_vat": 649, "purchase_price": 265, "verdict": "🥶 NADBYTEK"}, {"name": "Černé saténové povlečení EMILLY - 140x200 | 70x90", "subcat": "Povlečení", "stock_amount": 9, "velocity_per_month": 0.58, "days_of_supply": 469, "reorder_point": 0, "doporuceno_objednat": 0, "price_vat": 1299, "purchase_price": 590, "verdict": "🥶 NADBYTEK"}, {"name": "Petrolejové saténové francouzské povlečení EMILLY - 220x200 | 70x90", "subcat": "Povlečení", "stock_amount": 6, "velocity_per_month": 0.33, "days_of_supply": 548, "reorder_point": 0, "doporuceno_objednat": 0, "price_vat": 2199, "purchase_price": 1035, "verdict": "🥶 NADBYTEK"}, {"name": "Eau de Parfum BAPTÊME · jemná vůně čistoty · 50 ml", "subcat": "Parfémy a vůně", "stock_amount": 344, "velocity_per_month": 13.42, "days_of_supply": 780, "reorder_point": 9, "doporuceno_objednat": 0, "price_vat": 1599, "purchase_price": 265, "verdict": "🥶 NADBYTEK"}, {"name": "Aviváž NOIR · elegantní vůně síly · 1000 ml · 50 PD", "subcat": "Aviváže na praní", "stock_amount": 623, "velocity_per_month": 20.5, "days_of_supply": 924, "reorder_point": 14, "doporuceno_objednat": 0, "price_vat": 199, "purchase_price": 52, "verdict": "🥶 NADBYTEK"}, {"name": "Parfémy na praní TROPIQÉE · energická vůně · 400 ml  · 80 PD", "subcat": "Parfémy na praní", "stock_amount": 339, "velocity_per_month": 7.5, "days_of_supply": 1375, "reorder_point": 5, "doporuceno_objednat": 0, "price_vat": 649, "purchase_price": 250, "verdict": "🥶 NADBYTEK"}, {"name": "Černé saténové francouzské povlečení EMILLY - 220x200 | 70x90", "subcat": "Povlečení", "stock_amount": 8, "velocity_per_month": 0.17, "days_of_supply": 1460, "reorder_point": 0, "doporuceno_objednat": 0, "price_vat": 2199, "purchase_price": 1035, "verdict": "🥶 NADBYTEK"}, {"name": "Petrolejové saténové povlečení EMILLY - 140x200 | 70x90", "subcat": "Povlečení", "stock_amount": 16, "velocity_per_month": 0.33, "days_of_supply": 1460, "reorder_point": 0, "doporuceno_objednat": 0, "price_vat": 1299, "purchase_price": 590, "verdict": "🥶 NADBYTEK"}, {"name": "Aviváž EXOTIC · energická vůně · 1000 ml  · 50 PD", "subcat": "Aviváže na praní", "stock_amount": 731, "velocity_per_month": 14.58, "days_of_supply": 1525, "reorder_point": 10, "doporuceno_objednat": 0, "price_vat": 199, "purchase_price": 49, "verdict": "🥶 NADBYTEK"}, {"name": "Zkušební set parfémů na praní · 4 varianty · 7 ml", "subcat": "Parfémy na praní", "stock_amount": 2321, "velocity_per_month": 41.58, "days_of_supply": 1698, "reorder_point": 29, "doporuceno_objednat": 0, "price_vat": 119, "purchase_price": 48, "verdict": "🥶 NADBYTEK"}], "dead": [{"name": "Vzorek Eau de Parfum BAPTÊME · jemná vůně čistoty · 2,5 ml", "subcat": "Parfémy a vůně", "stock_amount": 23745, "prodano_ks": 931, "stock_value_purchase": 284940, "stock_value_moc": 2350755, "price_vat": 99, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek Eau de Parfum ORÉE · květinová jemnost & hedvábné dřevo · 2,5 ml", "subcat": "Parfémy a vůně", "stock_amount": 24131, "prodano_ks": 651, "stock_value_purchase": 265441, "stock_value_moc": 2388969, "price_vat": 99, "verdict": "🥶 NADBYTEK"}, {"name": "Difuzér do bytu s tyčinkami MYST 250 ml", "subcat": "Tyčinkové difuzéry", "stock_amount": 438, "prodano_ks": 50, "stock_value_purchase": 160308, "stock_value_moc": 349962, "price_vat": 799, "verdict": "🥶 NADBYTEK"}, {"name": "Parfémy na praní LAVANDÉE · levandulový klid · 400 ml  · 80 PD", "subcat": "Parfémy na praní", "stock_amount": 427, "prodano_ks": 54, "stock_value_purchase": 128100, "stock_value_moc": 311283, "price_vat": 729, "verdict": "🥶 NADBYTEK"}, {"name": "Parfémy na praní ROSÉE · květinová jemnost · 400 ml · 80 PD", "subcat": "Parfémy na praní", "stock_amount": 405, "prodano_ks": 66, "stock_value_purchase": 124335, "stock_value_moc": 303345, "price_vat": 749, "verdict": "🥶 NADBYTEK"}, {"name": "Eau de Parfum ORÉE · květinová jemnost & hedvábné dřevo · 50 ml", "subcat": "Parfémy a vůně", "stock_amount": 448, "prodano_ks": 76, "stock_value_purchase": 118720, "stock_value_moc": 716352, "price_vat": 1599, "verdict": "🥶 NADBYTEK"}, {"name": "Zkušební set parfémů na praní · 4 varianty · 7 ml", "subcat": "Parfémy na praní", "stock_amount": 2321, "prodano_ks": 499, "stock_value_purchase": 111408, "stock_value_moc": 276199, "price_vat": 119, "verdict": "🥶 NADBYTEK"}, {"name": "Difuzér do bytu s tyčinkami FLEUR 250 ml", "subcat": "Tyčinkové difuzéry", "stock_amount": 415, "prodano_ks": 76, "stock_value_purchase": 99600, "stock_value_moc": 331585, "price_vat": 799, "verdict": "🥶 NADBYTEK"}, {"name": "Difuzér do bytu s tyčinkami ZEN 250 ml", "subcat": "Tyčinkové difuzéry", "stock_amount": 406, "prodano_ks": 84, "stock_value_purchase": 97440, "stock_value_moc": 324394, "price_vat": 799, "verdict": "🥶 NADBYTEK"}, {"name": "Eau de Parfum BAPTÊME · jemná vůně čistoty · 50 ml", "subcat": "Parfémy a vůně", "stock_amount": 344, "prodano_ks": 161, "stock_value_purchase": 91160, "stock_value_moc": 550056, "price_vat": 1599, "verdict": "🥶 NADBYTEK"}, {"name": "Parfémy na praní TROPIQÉE · energická vůně · 400 ml  · 80 PD", "subcat": "Parfémy na praní", "stock_amount": 339, "prodano_ks": 90, "stock_value_purchase": 84750, "stock_value_moc": 220011, "price_vat": 649, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek · Parfémy na praní · 7 ml", "subcat": "Parfémy na praní", "stock_amount": 6912, "prodano_ks": 21, "stock_value_purchase": 82944, "stock_value_moc": 241920, "price_vat": 35, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek · Parfémy na praní · 7 ml", "subcat": "Parfémy na praní", "stock_amount": 6910, "prodano_ks": 28, "stock_value_purchase": 82920, "stock_value_moc": 241850, "price_vat": 35, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek · Parfémy na praní · 7 ml", "subcat": "Parfémy na praní", "stock_amount": 6903, "prodano_ks": 29, "stock_value_purchase": 82836, "stock_value_moc": 241605, "price_vat": 35, "verdict": "🥶 NADBYTEK"}, {"name": "Vzorek · Parfémy na praní · 7 ml", "subcat": "Parfémy na praní", "stock_amount": 6888, "prodano_ks": 64, "stock_value_purchase": 82656, "stock_value_moc": 241080, "price_vat": 35, "verdict": "🥶 NADBYTEK"}], "monthly": [{"month_name": "Čvn", "ks": 1, "obrat": 139}, {"month_name": "Čvc", "ks": 0, "obrat": 0}, {"month_name": "Srp", "ks": 0, "obrat": 0}, {"month_name": "Zář", "ks": 0, "obrat": 0}, {"month_name": "Říj", "ks": 0, "obrat": 0}, {"month_name": "Lis", "ks": 41, "obrat": 8760}, {"month_name": "Pro", "ks": 778, "obrat": 47774}, {"month_name": "Led", "ks": 1142, "obrat": 50138}, {"month_name": "Úno", "ks": 1035, "obrat": 49163}, {"month_name": "Bře", "ks": 810, "obrat": 44855}, {"month_name": "Dub", "ks": 690, "obrat": 34262}, {"month_name": "Kvě", "ks": 44, "obrat": 2948}]};
+var ACCESS_USER = 'EF';
+var ACCESS_HASH = 'b6e4bb47f6541f338efd8ceb313603a10b36832fbd7f188427ef044d7e4bfe64';
+var STORAGE_KEY = 'ef-auth-v1';
+
+async function sha256(str) {
+  var buf = new TextEncoder().encode(str);
+  var hash = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(hash)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+}
+
+function unlock() {
+  document.body.classList.remove('locked');
+  document.getElementById('loginOverlay').style.display = 'none';
+  loadDashboard();
+}
+
+function initLogin(){
+  if (localStorage.getItem(STORAGE_KEY) === ACCESS_HASH) return unlock();
+  document.getElementById('loginForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    var u = document.getElementById('loginUser').value.trim();
+    var p = document.getElementById('loginPassword').value;
+    var h = await sha256(u + ':' + p);
+    if (u === ACCESS_USER && h === ACCESS_HASH) {
+      localStorage.setItem(STORAGE_KEY, h);
+      unlock();
+    } else {
+      document.getElementById('loginError').style.display = 'block';
+      document.getElementById('loginPassword').value = '';
+    }
+  });
+}
+
+const fmtCZK = (v) => v == null ? '—' : v.toLocaleString('cs-CZ').replace(/,/g, ' ');
+const fmtNum = (v, d=1) => v == null ? '—' : v.toLocaleString('cs-CZ', {minimumFractionDigits:d, maximumFractionDigits:d});
+
+function makeSortable(tableId, getRows, renderRow, defaultCol, defaultDir) {
+  var state = { col: defaultCol, dir: defaultDir || 'desc' };
+  var tableEl = document.getElementById(tableId);
+  if (!tableEl) return;
+  var tbody = tableEl.querySelector('tbody');
+  var ths = tableEl.querySelectorAll('.sortable-th');
+  function render() {
+    var rows = getRows().slice();
+    rows.sort(function(a, b) {
+      var av = a[state.col], bv = b[state.col];
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (typeof av === 'string' && typeof bv === 'string') {
+        return state.dir === 'asc' ? av.localeCompare(bv, 'cs') : bv.localeCompare(av, 'cs');
+      }
+      return state.dir === 'asc' ? (av - bv) : (bv - av);
+    });
+    tbody.innerHTML = rows.map(renderRow).join('');
+    ths.forEach(function(th) {
+      th.classList.remove('sorted-asc', 'sorted-desc');
+      if (th.dataset.sort === state.col) th.classList.add('sorted-' + state.dir);
+    });
+  }
+  ths.forEach(function(th) {
+    th.addEventListener('click', function() {
+      var col = th.dataset.sort;
+      if (state.col === col) state.dir = state.dir === 'desc' ? 'asc' : 'desc';
+      else { state.col = col; state.dir = th.classList.contains('numeric') ? 'desc' : 'asc'; }
+      render();
+    });
+  });
+  render();
+}
+
+function vCls(v) {
+  if (!v) return '';
+  if (v.indexOf('IHNED') >= 0) return 'v-urgent';
+  if (v.indexOf('BRZY') >= 0) return 'v-soon';
+  if (v.indexOf('OK') >= 0) return 'v-ok';
+  if (v.indexOf('POMALU') >= 0) return 'v-slow';
+  if (v.indexOf('NADBYTEK') >= 0) return 'v-nadbytek';
+  if (v.indexOf('DEAD') >= 0) return 'v-dead';
+  if (v.indexOf('NENÍ') >= 0) return 'v-nest';
+  return '';
+}
+
+function loadDashboard() {
+  var s = DATA.summary;
+  document.getElementById('kpis').innerHTML = [
+    ['Produktů', fmtCZK(s.n_products), null],
+    ['Variant SKU', fmtCZK(s.n_variants), null],
+    ['Sklad ks', fmtCZK(s.total_stock_ks), null],
+    ['Hodnota skladu (nákup)', fmtCZK(s.stock_value_purchase) + ' Kč', null],
+    ['Hodnota skladu (MOC)', fmtCZK(s.stock_value_moc) + ' Kč', null],
+    ['Aktivních %', fmtNum(s.active_pct, 1) + ' %', s.active_pct >= 50 ? 'ok' : null],
+    ['Prodáno ks 12M', fmtCZK(s.total_sold_12m), null],
+    ['Obrat 12M (Kč)', fmtCZK(s.total_obrat_12m), null],
+    ['Vážená marže', fmtNum(s.weighted_margin, 1) + ' %', null],
+    ['🚨 Objednat ihned', fmtCZK(s.n_urgent), s.n_urgent > 0 ? 'warn' : 'ok'],
+    ['💀 Dead / nadbytek', fmtCZK(s.n_dead), 'warn'],
+    ['Mrtvé peníze', fmtCZK(s.dead_value) + ' Kč', 'warn'],
+  ].map(function(k){
+    var cls = k[2] === 'warn' ? ' kpi-warn' : k[2] === 'ok' ? ' kpi-ok' : '';
+    return '<div class="kpi' + cls + '"><div class="kpi-value">' + k[1] + '</div><div class="kpi-label">' + k[0] + '</div></div>';
+  }).join('');
+
+  document.getElementById('params').innerHTML =
+    '<strong>Parametry predikce:</strong> Lead time = ' + s.lead_time + ' dní · Safety stock = ' + s.safety_stock_days + ' dní · Target days of supply = ' + s.target_dos + ' dní. ' +
+    '<em>Reorder point = (lead × daily_sales) + safety = ' + (s.lead_time + s.safety_stock_days) + ' × daily_sales.</em>';
+
+  // 1. SUBCAT
+  makeSortable('subcat-table', function(){ return DATA.subcats; }, function(r){
+    var dos = r.avg_dos === 99999 ? '∞' : fmtCZK(r.avg_dos);
+    return '<tr>' +
+      '<td><strong>' + r.subcat + '</strong></td>' +
+      '<td class="numeric">' + fmtCZK(r.n_products) + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.n_variants) + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.stock_ks) + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.prodano_ks) + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.obrat) + '</td>' +
+      '<td class="numeric">' + (r.turnover == null ? '—' : fmtNum(r.turnover, 2) + '×') + '</td>' +
+      '<td class="numeric">' + dos + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.stock_value_purchase) + '</td>' +
+    '</tr>';
+  }, 'obrat', 'desc');
+
+  // 2. BOTTLENECKS
+  makeSortable('bottle-table', function(){ return DATA.bottlenecks; }, function(r){
+    return '<tr>' +
+      '<td>' + r.name + '</td>' +
+      '<td>' + r.subcat + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.stock_amount) + '</td>' +
+      '<td class="numeric">' + fmtNum(r.velocity_per_month, 1) + '</td>' +
+      '<td class="numeric"><strong>' + fmtCZK(r.days_of_supply) + '</strong></td>' +
+      '<td class="numeric">' + fmtCZK(r.reorder_point) + '</td>' +
+      '<td class="numeric"><strong>' + fmtCZK(r.doporuceno_objednat) + '</strong></td>' +
+      '<td class="numeric">' + fmtCZK(r.price_vat) + '</td>' +
+      '<td><span class="' + vCls(r.verdict) + '">' + r.verdict + '</span></td>' +
+    '</tr>';
+  }, 'days_of_supply', 'asc');
+
+  // 3. MAIN
+  makeSortable('main-table', function(){ return DATA.main; }, function(r){
+    var dos = r.days_of_supply == null ? '∞' : fmtCZK(r.days_of_supply);
+    var turn = r.turnover == null ? '—' : fmtNum(r.turnover, 2) + '×';
+    return '<tr>' +
+      '<td>' + (r.name || '') + '</td>' +
+      '<td>' + (r.subcat || '?') + '</td>' +
+      '<td>' + (r.variant_size || '—') + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.stock_amount) + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.prodano_ks) + '</td>' +
+      '<td class="numeric">' + fmtNum(r.velocity_per_month, 1) + '</td>' +
+      '<td class="numeric">' + dos + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.reorder_point) + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.target_stock) + '</td>' +
+      '<td class="numeric"><strong>' + (r.doporuceno_objednat > 0 ? fmtCZK(r.doporuceno_objednat) : '—') + '</strong></td>' +
+      '<td class="numeric">' + fmtCZK(r.obrat) + '</td>' +
+      '<td class="numeric">' + fmtNum(r.margin_pct, 0) + ' %</td>' +
+      '<td class="numeric">' + fmtCZK(r.stock_value_purchase) + '</td>' +
+      '<td class="numeric">' + turn + '</td>' +
+      '<td><span class="' + vCls(r.verdict) + '">' + r.verdict + '</span></td>' +
+    '</tr>';
+  }, 'doporuceno_objednat', 'desc');
+
+  // 4. DEAD
+  makeSortable('dead-table', function(){ return DATA.dead; }, function(r){
+    return '<tr>' +
+      '<td>' + r.name + '</td>' +
+      '<td>' + r.subcat + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.stock_amount) + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.prodano_ks) + '</td>' +
+      '<td class="numeric"><strong>' + fmtCZK(r.stock_value_purchase) + '</strong></td>' +
+      '<td class="numeric">' + fmtCZK(r.stock_value_moc) + '</td>' +
+      '<td class="numeric">' + fmtCZK(r.price_vat) + '</td>' +
+      '<td><span class="' + vCls(r.verdict) + '">' + r.verdict + '</span></td>' +
+    '</tr>';
+  }, 'stock_value_purchase', 'desc');
+
+  // 5. MONTHLY CHART
+  var m = DATA.monthly;
+  Plotly.newPlot('chart-monthly', [
+    {x: m.map(d=>d.month_name), y: m.map(d=>d.ks), name: 'Ks prodáno', type: 'bar', marker: {color: '#AE821F'}, yaxis: 'y'},
+    {x: m.map(d=>d.month_name), y: m.map(d=>d.obrat), name: 'Obrat (Kč)', type: 'scatter', mode: 'lines+markers', line: {color: '#1a1a2e', width: 3}, yaxis: 'y2'},
+  ], {
+    margin: {t: 20, r: 60, b: 50, l: 70},
+    yaxis: {title: 'Ks prodáno'},
+    yaxis2: {title: 'Obrat (Kč)', overlaying: 'y', side: 'right'},
+    legend: {orientation: 'h', y: -0.2},
+    plot_bgcolor: '#fafbfc', paper_bgcolor: 'white', font: {family: 'Inter'},
+  }, {responsive: true, displayModeBar: false});
+}
+
+initLogin();
+</script>
+</body>
+</html>
